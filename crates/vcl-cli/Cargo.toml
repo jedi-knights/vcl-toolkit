@@ -1,0 +1,23 @@
+[package]
+name = "vcl-cli"
+description = "Command-line static analyzer and test harness for VCL"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "vcl"
+path = "src/main.rs"
+
+[dependencies]
+vcl-core = { path = "../vcl-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }
+walkdir = { workspace = true }
+globset = { workspace = true }
+anyhow = { workspace = true }
+which = { workspace = true }

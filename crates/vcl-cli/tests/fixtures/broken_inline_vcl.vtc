@@ -1,0 +1,22 @@
+vtest "Inline VCL with a VL200 bug — prevalidation must catch this before running varnishtest"
+
+server s1 {
+    rxreq
+    txresp -body "Hello World"
+} -start
+
+varnish v1 -vcl {
+    vcl 4.1;
+    backend default {
+        .host = "${s1_addr}";
+        .port = "${s1_port}";
+    }
+    sub vcl_deliver {
+        return (pipe);
+    }
+} -start
+
+client c1 {
+    txreq -url "/"
+    rxresp
+} -run

@@ -1,0 +1,17 @@
+[package]
+name = "vcl-core"
+description = "Analysis core for vcl-toolkit: lex, parse, resolve, rules, diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+logos = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+insta = { version = "1", features = ["yaml"] }

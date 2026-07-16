@@ -1,0 +1,19 @@
+---
+source: crates/vcl-core/tests/lint_fixtures.rs
+assertion_line: 79
+expression: diagnostics
+---
+- code: VL200
+  severity: must-fix
+  span:
+    line: 16
+    column: 13
+    end_column: 20
+  message: "`deliver` is not a valid return action in `vcl_hash`"
+- code: VL200
+  severity: must-fix
+  span:
+    line: 24
+    column: 13
+    end_column: 17
+  message: "`pipe` is not a valid return action in `vcl_deliver`"

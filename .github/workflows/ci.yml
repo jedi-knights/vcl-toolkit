@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Formatting is a pure text check — no compilation — so it runs on its own
+  # and returns in seconds, independent of the build-bound jobs below.
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  # clippy and test each compile the workspace, so they are separate jobs
+  # that run in parallel; the shared cache keeps the second compile cheap.
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # No Varnish install needed here: `vcl lint`'s own test suite (and the
+  # pure/unit tier of `vcl test`'s own tests, e.g. prevalidate.rs) needs no
+  # real varnishtest — unlike nasm-lint (which needs no NASM at all), this
+  # project's split is "lint needs nothing, test's *integration* tier needs
+  # Varnish" — that tier is the separate `harness-integration` job below.
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --all-targets
+
+  # `vcl test`'s integration tier actually shells out to a real varnishtest
+  # binary (see crates/vcl-cli/tests/harness_integration.rs, #[ignore]-gated)
+  # — kept as its own parallel job so a transient apt/Varnish-install failure
+  # never blocks the fast, dependency-free signal from `test` above. Pinned
+  # to a specific Ubuntu version (not `ubuntu-latest`) so a distro bump can't
+  # silently change which VCL version the runner's `varnishd` understands.
+  harness-integration:
+    name: harness-integration
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y varnish
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p vcl-cli -- --ignored
