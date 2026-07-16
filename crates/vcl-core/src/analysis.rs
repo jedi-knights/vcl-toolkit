@@ -13,6 +13,7 @@
 
 use crate::ast::Program;
 use crate::config::Config;
+use crate::dialect::Dialect;
 use crate::parser::parse;
 use crate::source::SourceFile;
 use crate::symbols::{resolve, SymbolTable};
@@ -23,23 +24,26 @@ pub struct Model {
     pub program: Program,
     pub symbols: SymbolTable,
     pub version: ResolvedVersion,
+    pub dialect: Dialect,
 }
 
 impl Model {
     /// Run the front end over a file: parse → resolve symbols → resolve
-    /// version. Takes `config` (unlike nasm-lint's `Model::build(file)`,
-    /// which needs no config at this stage) because the fleet-wide
-    /// `vcl_version` override, when set, must win over each file's own
-    /// pragma — that decision has to be made once, here, not re-derived by
-    /// every version-aware rule.
+    /// version → resolve dialect. Takes `config` (unlike nasm-lint's
+    /// `Model::build(file)`, which needs no config at this stage) because
+    /// the fleet-wide `vcl_version` and `dialect` overrides, when set, must
+    /// win over any per-file signal — that decision has to be made once,
+    /// here, not re-derived by every rule.
     pub fn build(file: &SourceFile, config: &Config) -> Model {
         let program = parse(&file.text);
         let symbols = resolve(&program);
         let version = resolve_version(&program, config);
+        let dialect = config.effective_dialect();
         Model {
             program,
             symbols,
             version,
+            dialect,
         }
     }
 }
@@ -70,6 +74,10 @@ pub struct Analysis<'a> {
     pub program: &'a Program,
     pub symbols: &'a SymbolTable,
     pub version: ResolvedVersion,
+    /// Dialect this file is analyzed under. Consumed by dialect-aware table
+    /// lookups (see `builtins/`); no rule branches on this field directly.
+    /// See the invariant at the top of `dialect.rs`.
+    pub dialect: Dialect,
 }
 
 impl<'a> Analysis<'a> {
@@ -80,6 +88,30 @@ impl<'a> Analysis<'a> {
             program: &model.program,
             symbols: &model.symbols,
             version: model.version,
+            dialect: model.dialect,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dialect_defaults_to_varnish_when_config_omits_it() {
+        let file = SourceFile::new("t.vcl", "vcl 4.1;\nsub vcl_recv { return (pass); }\n");
+        let config = Config::default();
+        let model = Model::build(&file, &config);
+        assert_eq!(model.dialect, Dialect::Varnish);
+        let analysis = Analysis::new(&file, &model);
+        assert_eq!(analysis.dialect, Dialect::Varnish);
+    }
+
+    #[test]
+    fn config_dialect_wins() {
+        let file = SourceFile::new("t.vcl", "vcl 4.1;\nsub vcl_recv { return (pass); }\n");
+        let config = Config::from_toml("dialect = \"fastly\"\n").unwrap();
+        let model = Model::build(&file, &config);
+        assert_eq!(model.dialect, Dialect::Fastly);
     }
 }
