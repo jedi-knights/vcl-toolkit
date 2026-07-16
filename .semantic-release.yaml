@@ -1,0 +1,34 @@
+# go-semantic-release configuration for vcl-toolkit.
+#
+# Currently only phase 1 of the (eventual) two-phase release pipeline: analyze
+# conventional commits, bump CHANGELOG.md/VERSION, commit with [skip ci], and
+# push a `v*` tag. Phase 2 (cross-platform `vcl` binary builds + GitHub
+# Release, via dist.yml) is deferred — see TODO.md — so `create_release` is
+# left `false` and nothing currently consumes the pushed tag. This file exists
+# now anyway because badge.yaml needs the Release workflow to run at all.
+
+release_mode: repo
+tag_format: "v{{.Version}}"
+
+branches:
+  - name: main
+    is_default: true
+  - name: beta
+    prerelease: true
+    channel: beta
+  - name: alpha
+    prerelease: true
+    channel: alpha
+
+prepare:
+  changelog_file: CHANGELOG.md
+  version_file: VERSION
+
+github:
+  create_release: false
+  owner: jedi-knights
+  repo: vcl-toolkit
+
+git_author:
+  name: semantic-release-bot
+  email: semantic-release-bot@users.noreply.github.com

@@ -46,11 +46,33 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-latest
+
+    # jedi-knights/publish-test-results needs the Checks API + PR-comment
+    # scopes; it does not need to write repo contents.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace --all-targets
+      - uses: taiki-e/install-action@nextest
+
+      # Plain `cargo test` has no stable JUnit output (libtest's own JSON/
+      # JUnit formatters are nightly-only, `-Z unstable-options`). nextest
+      # reruns the exact same `#[test]` functions but has native JUnit
+      # support on stable — see .config/nextest.toml's `ci` profile.
+      - name: Test
+        run: cargo nextest run --workspace --all-targets --profile ci
+
+      - name: Publish test results
+        if: always()
+        uses: jedi-knights/publish-test-results@v0
+        with:
+          files: target/nextest/ci/junit.xml
+          check-name: Test Results
 
   # `vcl test`'s integration tier actually shells out to a real varnishtest
   # binary (see crates/vcl-cli/tests/harness_integration.rs, #[ignore]-gated)

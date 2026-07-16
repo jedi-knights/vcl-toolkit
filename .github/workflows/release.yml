@@ -1,0 +1,45 @@
+name: Release
+
+# After CI passes on main, go-semantic-release analyzes the conventional
+# commits since the last tag to decide whether a release is warranted; if so
+# it computes the next semantic version, writes CHANGELOG.md and VERSION,
+# commits them back to main with [skip ci], and pushes a `v*` tag.
+#
+# This is also the required trigger target for badge.yaml (see that file's
+# own comment) — badge.yaml must run *after* this workflow's push completes,
+# never on the same push trigger as this one, or the two race to push to
+# main and one of them fails with "fetch first".
+#
+# dist.yml (cross-compile the `vcl` binary + attach to a GitHub Release) is
+# deliberately not set up yet — see TODO.md — so the `v*` tag this workflow
+# pushes currently has no consumer. That's an intentional, tracked gap, not
+# an oversight.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Semantic Release
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_TOKEN }}
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "semantic-release-bot"
+          git config --global user.email "semantic-release-bot@users.noreply.github.com"
+
+      - uses: jedi-knights/go-semantic-release@v0
+        with:
+          github_token: ${{ secrets.GH_TOKEN }}

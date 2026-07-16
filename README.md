@@ -5,6 +5,9 @@ Language) — CLI, one binary, two front ends (`lint`, `test`), an editor
 language server planned.
 
 [![CI](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/ci.yml)
+[![Release](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/release.yml/badge.svg)](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/release.yml)
+[![Badge](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/badge.yaml/badge.svg)](https://github.com/jedi-knights/vcl-toolkit/actions/workflows/badge.yaml)
+![Coverage](https://img.shields.io/badge/Coverage-pending-lightgrey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-2021-orange.svg)](https://www.rust-lang.org/)
 
