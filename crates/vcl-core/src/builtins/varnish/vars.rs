@@ -13,7 +13,7 @@
 //! `vcl_recv` only `until: V4_0`; `resp.do_esi` is writable in `vcl_deliver`/
 //! `vcl_synth` only `since: V4_1`.
 
-use crate::builtins::subs::BuiltinSub;
+use super::subs::BuiltinSub;
 use crate::version::{VclVersion, VersionRange};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
