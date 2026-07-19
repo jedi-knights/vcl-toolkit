@@ -1,7 +1,7 @@
 # go-semantic-release configuration for vcl-toolkit.
 #
 # Currently only phase 1 of the (eventual) two-phase release pipeline: analyze
-# conventional commits, bump CHANGELOG.md/VERSION, commit with [skip ci], and
+# conventional commits, bump CHANGELOG.md/VERSION/Cargo.toml/Cargo.lock, commit with [skip ci], and
 # push a `v*` tag. Phase 2 (cross-platform `vcl` binary builds + GitHub
 # Release, via dist.yml) is deferred — see TODO.md — so `create_release` is
 # left `false` and nothing currently consumes the pushed tag. This file exists
@@ -23,6 +23,19 @@ branches:
 prepare:
   changelog_file: CHANGELOG.md
   version_file: VERSION
+
+# Cargo awareness (go-semantic-release >= v0.11.0) auto-detects the workspace and
+# bumps [workspace.package] version in Cargo.toml plus each local crate's version
+# in Cargo.lock — no Rust toolchain required. git.assets commits those (with
+# CHANGELOG.md/VERSION) with [skip ci] before the tag, so the tag points at the
+# release commit.
+git:
+  assets:
+    - CHANGELOG.md
+    - VERSION
+    - Cargo.toml
+    - Cargo.lock
+  message: "chore(release): {{.Version}} [skip ci]\n\n{{.Notes}}"
 
 github:
   create_release: false
