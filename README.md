@@ -214,11 +214,13 @@ source -> lex -> parse -> resolve symbols -> run rules -> diagnostics
 
 Each check is an independent `Rule` (the Strategy pattern), registered in one
 place. The two flagship rule families are driven by hand-encoded tables
-(`builtins/subs.rs` for valid `return()` actions per subroutine,
-`builtins/vars.rs` for valid read/write scope per subroutine and VCL version)
-rather than any per-rule branching — see `CLAUDE.md` for the full rationale,
-including why these tables are hand-encoded rather than vendored from a
-machine-readable spec.
+(`builtins/varnish/subs.rs` for valid `return()` actions per subroutine,
+`builtins/varnish/vars.rs` for valid read/write scope per subroutine and VCL
+version) rather than any per-rule branching — see `CLAUDE.md` for the full
+rationale, including why these tables are hand-encoded rather than vendored
+from a machine-readable spec. Tables are organized under `builtins/<dialect>/`
+so a second dialect (Fastly) can slot in as a sibling without churning the
+existing one.
 
 `vcl test` wraps the real `varnishtest`/`varnishd` binaries rather than
 simulating VCL execution — see `CLAUDE.md`'s "Non-obvious decisions" section.

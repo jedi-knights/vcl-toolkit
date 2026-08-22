@@ -77,18 +77,22 @@ source → lex (lexer.rs) → parse (parser.rs) → resolve (symbols.rs) → run
   malformed statement becomes `Stmt::Error`, and parsing resumes at the next
   `;` or matching `}` rather than aborting the whole file.
 - `symbols.rs` — single-pass table of backends/probes/acls/subs/imports.
-- `builtins/subs.rs` — `BuiltinSub` + the per-subroutine `return(action)` table
-  (flagship check 1). Hand-encoded from
+- `builtins/varnish/subs.rs` — `BuiltinSub` + the per-subroutine
+  `return(action)` table (flagship check 1). Hand-encoded from
   <https://www.varnish.org/docs/reference/vcl-step/> — no machine-readable
   spec file exists to vendor the way nasm-lint vendors NASM's `insns.dat`.
-- `builtins/vars.rs` — `VclVar` + per-subroutine, per-version read/write scope
-  table (flagship check 2). Hand-encoded from
+- `builtins/varnish/vars.rs` — `VclVar` + per-subroutine, per-version
+  read/write scope table (flagship check 2). Hand-encoded from
   <https://www.varnish.org/docs/reference/vcl-var/>. **This table is a
   pragmatic subset, not exhaustive** — it covers the variable groups that
   matter most (`req.*`, `bereq.*`, `beresp.*`, `resp.*`, `obj.*`, a handful of
   top-level scalars) and is meant to grow. Treat it the way nasm-lint treats
   `keywords.rs`: "not `insns.dat`" — don't assume completeness, extend it as
   gaps are found.
+- `builtins/mod.rs` — re-exports `varnish::subs` and `varnish::vars` at the
+  historical top-level paths (`crate::builtins::subs` / `::vars`) so callers
+  compile unchanged after the move. The shim retires when a `fastly/`
+  sibling and its dispatch land (M9).
 - `vtc.rs` — pure parser that extracts inline VCL blocks from a `.vtc` file's
   `varnish vNAME -vcl{...}` / `-vcl+backend{...}` clauses. Lives in the core
   (not the CLI) because it's reusable by a future `vcl lsp` on `.vtc` files,
@@ -112,8 +116,9 @@ source → lex (lexer.rs) → parse (parser.rs) → resolve (symbols.rs) → run
 - **`Analysis` grows additively.** Add fields; never change existing ones out
   from under rules. A rule reads only what it needs.
 - **No rule ever hardcodes a VCL-version check.** Version-dependence lives
-  once, in the `VersionRange::contains` lookup inside `builtins/vars.rs` — if a
-  rule needs `if version == ...`, the table shape is wrong, fix the table.
+  once, in the `VersionRange::contains` lookup inside
+  `builtins/varnish/vars.rs` — if a rule needs `if version == ...`, the
+  table shape is wrong, fix the table.
 - **`vcl test` requires real Varnish installed; `vcl lint` does not.** Unlike
   nasm-lint (which needs no NASM toolchain at all), there is no
   degraded/simulated mode for `vcl test` — VCL execution requires the real
