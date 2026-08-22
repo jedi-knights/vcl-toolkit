@@ -20,6 +20,7 @@ language server planned.
 - [Installation](#installation)
 - [Usage](#usage)
 - [Configuration](#configuration)
+- [Dialects](#dialects)
 - [Severity model](#severity-model)
 - [Rule catalog](#rule-catalog)
 - [How it works](#how-it-works)
@@ -55,6 +56,11 @@ reports structured, CI-friendly results instead of reimplementing them.
   understood; variable read/write scope rules differ correctly by version,
   resolved from each file's own `vcl X.Y;` pragma or a fleet-wide config
   override.
+- **Dialect-aware (in progress)** — open-source Varnish is the default; a
+  Fastly VCL dialect is being added incrementally (see
+  [Dialects](#dialects) and the [Roadmap](#roadmap)). Pure VCL usage is
+  unchanged and stays that way — Fastly support is fully opt-in, keyed on
+  `dialect = "fastly"` in `.vcltoolkit.toml`.
 - **Shared core** — the exact same analysis engine backs `vcl lint` and the
   inline-VCL prevalidation `vcl test` runs before shelling out to the real
   binary, so a lint error surfaces instantly instead of via a slower
@@ -135,6 +141,11 @@ ignore = ["vendor/**"]
 # Omitted (default): each file's own pragma governs.
 vcl_version = "4.1"
 
+# VCL dialect. Omitted (default): "varnish" — pure open-source Varnish,
+# unchanged behavior. Set to "fastly" to opt into Fastly VCL analysis;
+# see the Dialects section below for what that currently covers.
+dialect = "varnish"
+
 [harness]
 varnishtest_bin = "varnishtest"
 prevalidate = true
@@ -142,6 +153,29 @@ prevalidate = true
 
 Valid rule settings are `off`, `must-fix`, `should-fix`, and `consider`; the
 aliases `error`, `warning`, and `note` are also accepted.
+
+## Dialects
+
+`vcl-toolkit` supports more than one VCL dialect. The dialect selects which
+subroutine names, `return()` actions, and built-in variables the analyzer
+considers valid. Rules never branch on the dialect; the dialect selects
+which table a rule consults, so a rule's *behavior* is identical across
+dialects — only the data it looks up changes.
+
+| Dialect   | Config value | Status | Notes |
+|-----------|--------------|--------|-------|
+| Varnish   | `"varnish"` *(default)* | Supported | Open-source Varnish 4.0 and 4.1. The shape the toolkit was originally built for. |
+| Fastly    | `"fastly"`   | Incremental (see [Roadmap](#roadmap) M9) | Fastly VCL — a derivative Fastly itself describes as "a separate language" from open-source Varnish (Varnish 2.1.5-based, with its own subroutine set, return actions, `#FASTLY` macros, and variable namespace). |
+
+**Pure VCL remains fully viable.** Omitting the `dialect` key — or setting
+it to `"varnish"` — leaves every existing rule and fixture unchanged. The
+Fastly initiative is additive: new tables under `builtins/fastly/`, new
+`VL6xx` codes, opt-in via config. No behavior changes for anyone who does
+not set `dialect = "fastly"`.
+
+**Selecting a dialect**: set `dialect` in `.vcltoolkit.toml` (see
+[Configuration](#configuration)). Fleet-wide, per-project scope. A future
+milestone may add a per-file directive for repos that mix dialects.
 
 ## Severity model
 
@@ -163,6 +197,7 @@ Three buckets, used consistently across every output format:
 | `VL3xx`    | Variable scope (**flagship**) | variable read/written outside its valid subroutine/VCL-version scope |
 | `VL4xx`    | VMOD/import    | deprecated `ban()`, unrecognized import |
 | `VL5xx`    | Style          | trailing whitespace, mixed indentation |
+| `VL6xx`    | Fastly dialect *(reserved, see M9)* | unknown Fastly subroutine, missing `#FASTLY` macro placeholder, Fastly-specific variable scope |
 
 The authoritative list of implemented codes lives in
 `crates/vcl-core/src/rules/`.
@@ -210,6 +245,7 @@ cargo fmt --all --check                                   # format check
 | **M6** | Test harness (`vcl test`), wraps real `varnishtest` |
 | **M7** | CI/CD, GitHub Action |
 | **M8** | Editor language server (`vcl lsp`) |
+| **M9** | Fastly dialect support: `Dialect` plumbing, `#FASTLY` macro recognition, `builtins/fastly/` tables, `VL6xx` rules, and an opt-in `--fastly-validate` mode that shells out to Fastly's `/vcl_lint` API |
 
 Live task status lives in the `TODO.md` file.
 

@@ -25,6 +25,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::diagnostics::Severity;
+use crate::dialect::Dialect;
 use crate::version::VclVersion;
 
 /// How a single rule is configured. `Off` disables it; the others pin its
@@ -82,6 +83,13 @@ pub struct Config {
     /// version-aware rules regardless of that file's own `vcl X.Y;` pragma —
     /// and a file whose pragma disagrees is itself flagged (`VL005`).
     pub vcl_version: Option<VclVersion>,
+    /// VCL dialect the toolkit should analyze under. `None` means "the
+    /// default", which is [`Dialect::Varnish`] — pure open-source Varnish
+    /// (the shape the toolkit was originally built for). Set to `"fastly"`
+    /// to opt into Fastly VCL analysis. See the "Dialects" section of
+    /// `README.md` for what each dialect currently supports and the
+    /// per-`VL0xx` rule catalog for which codes fire in which dialect.
+    pub dialect: Option<Dialect>,
     pub harness: HarnessConfig,
 }
 
@@ -104,6 +112,13 @@ impl Config {
             .and_then(|s| s.as_severity())
             .unwrap_or(default)
     }
+
+    /// Effective dialect for analysis. Absence of the `dialect` config key
+    /// resolves to [`Dialect::Varnish`] — pure VCL remains the default so
+    /// existing users see no behavior change.
+    pub fn effective_dialect(&self) -> Dialect {
+        self.dialect.unwrap_or_default()
+    }
 }
 
 #[cfg(test)]
@@ -117,6 +132,20 @@ mod tests {
         assert_eq!(config.vcl_version, None);
         assert_eq!(config.harness.varnishtest_bin, "varnishtest");
         assert!(config.harness.prevalidate);
+        // Pure VCL is and must remain the default — an omitted `dialect`
+        // key resolves to Varnish, so no existing config file gains
+        // meaning by upgrading to a toolkit version that added the field.
+        assert_eq!(config.dialect, None);
+        assert_eq!(config.effective_dialect(), Dialect::Varnish);
+    }
+
+    #[test]
+    fn parses_dialect() {
+        let varnish = Config::from_toml("dialect = \"varnish\"\n").unwrap();
+        assert_eq!(varnish.effective_dialect(), Dialect::Varnish);
+
+        let fastly = Config::from_toml("dialect = \"fastly\"\n").unwrap();
+        assert_eq!(fastly.effective_dialect(), Dialect::Fastly);
     }
 
     #[test]
